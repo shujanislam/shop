@@ -21,17 +21,37 @@ interface NavItem {
   title: string;
 }
 
+function normalizeSlug(slug: string): string {
+  if (!slug || slug === "index") {
+    return "";
+  }
+
+  return slug.endsWith("/index") ? slug.slice(0, -"/index".length) : slug;
+}
+
 function flatten(navigation: { items: Record<string, unknown>[] }[]): NavItem[] {
   const result: NavItem[] = [];
+  const seen = new Set<string>();
+
+  const addItem = (slug: string, title: string) => {
+    const normalizedSlug = normalizeSlug(slug);
+    if (seen.has(normalizedSlug)) {
+      return;
+    }
+
+    seen.add(normalizedSlug);
+    result.push({ slug: normalizedSlug, title });
+  };
+
   for (const section of navigation) {
     for (const item of section.items) {
       if ("slug" in item && typeof item.slug === "string") {
-        result.push({ slug: item.slug, title: String(item.title ?? "") });
+        addItem(item.slug, String(item.title ?? ""));
       }
       if ("items" in item && Array.isArray(item.items)) {
         for (const child of item.items) {
           if ("slug" in child && typeof child.slug === "string") {
-            result.push({ slug: child.slug, title: String(child.title ?? "") });
+            addItem(child.slug, String(child.title ?? ""));
           }
         }
       }
@@ -66,10 +86,10 @@ export default async function DocsPage({ params }: Props) {
   );
 
   const ordered = flatten(navigation as { items: Record<string, unknown>[] }[]);
-  const fallback = allDocs.map((d) => ({ slug: d.slug, title: d.title }));
+  const fallback = allDocs.map((d) => ({ slug: normalizeSlug(d.slug), title: d.title }));
   const { prev, next } = neighbors(
     ordered.length > 0 ? ordered : fallback,
-    doc.slug
+    normalizeSlug(doc.slug)
   );
 
   return (
